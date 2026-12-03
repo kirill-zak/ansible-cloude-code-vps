@@ -1,0 +1,7 @@
+# Managed by the cloude_code_vps role. Changes are overwritten on re-run.
+# Deployed as 00-* so sshd reads it before distribution snippets such as
+# cloud-init's 50-cloud-init.conf and RHEL's 50-redhat.conf; for each option
+# sshd keeps the first value it sees.
+{% for item in sshd_hardening_settings if item.key != 'AllowUsers' %}
+{{ item.key }} {{ item.value }}
+{% endfor %}

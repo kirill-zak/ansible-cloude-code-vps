@@ -2,32 +2,32 @@
 
 - name: Determine the shell to assign to users
   ansible.builtin.set_fact:
-    user_shell: "{{ '/bin/bash' if ansible_distribution in ['AlmaLinux', 'Rocky', 'Fedora', 'Debian', 'Ubuntu'] else '/bin/sh' }}"
+    user_shell: "{{ '/bin/bash' if ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'Fedora', 'Debian', 'Ubuntu'] else '/bin/sh' }}"
 
 - name: Update the apt cache (Debian and Ubuntu)
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
   changed_when: false
-  when: ansible_distribution in ['Debian', 'Ubuntu']
+  when: ansible_facts['distribution'] in ['Debian', 'Ubuntu']
 
 - name: Ensure sudo is installed (Alpine)
   community.general.apk:
     name: sudo
     state: present
-  when: ansible_distribution == 'Alpine'
+  when: ansible_facts['distribution'] == 'Alpine'
 
 - name: Ensure sudo is installed (Debian and Ubuntu)
   ansible.builtin.apt:
     name: sudo
     state: present
-  when: ansible_distribution in ['Debian', 'Ubuntu']
+  when: ansible_facts['distribution'] in ['Debian', 'Ubuntu']
 
 - name: Ensure sudo is installed (RHEL-based distributions)
   ansible.builtin.dnf:
     name: sudo
     state: present
-  when: ansible_distribution in ['AlmaLinux', 'Rocky', 'Fedora']
+  when: ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'Fedora']
 
 - name: Create the manager user
   ansible.builtin.user:
