@@ -13,12 +13,12 @@
     - name: Gather package facts for non-Alpine distributions
       ansible.builtin.package_facts:
         manager: auto
-      when: ansible_distribution != 'Alpine'
+      when: ansible_facts['distribution'] != 'Alpine'
 
     - name: Check tmux is installed (non-Alpine)
       ansible.builtin.assert:
         that: "'tmux' in ansible_facts.packages"
-      when: ansible_distribution != 'Alpine'
+      when: ansible_facts['distribution'] != 'Alpine'
 
     - name: Check tmux package status (Alpine)
       community.general.apk:
@@ -26,12 +26,12 @@
         state: latest
         no_cache: true
       register: alpine_tmux
-      when: ansible_distribution == 'Alpine'
+      when: ansible_facts['distribution'] == 'Alpine'
 
     - name: Assert tmux is installed (Alpine)
       ansible.builtin.assert:
         that: "false == alpine_tmux['changed']"
-      when: ansible_distribution == 'Alpine'
+      when: ansible_facts['distribution'] == 'Alpine'
 
     - name: Check manager user exists
       ansible.builtin.user:
@@ -53,83 +53,28 @@
       ansible.builtin.assert:
         that: "code_user_check['state'] == 'present'"
 
-    - name: Check sshd allows no root login
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: "^PermitRootLogin\\s+"
-        line: "PermitRootLogin no"
-        state: present
-      check_mode: true
-      register: sshd_root
+    - name: Read the effective sshd configuration
+      ansible.builtin.command: /usr/sbin/sshd -T
+      register: sshd_effective
+      changed_when: false
 
-    - name: Assert root login is disabled
+    # The effective configuration is what matters: sshd uses the first value
+    # it sees, and sshd_config.d snippets are included before the main file.
+    - name: Assert the effective sshd configuration is hardened
       ansible.builtin.assert:
-        that: "false == sshd_root['changed']"
-
-    - name: Check agent forwarding is disabled
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: "^AllowAgentForwarding\\s+"
-        line: "AllowAgentForwarding no"
-        state: present
-      check_mode: true
-      register: sshd_agent
-
-    - name: Assert agent forwarding is disabled
-      ansible.builtin.assert:
-        that: "false == sshd_agent['changed']"
-
-    - name: Check MaxAuthTries is tightened
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: "^MaxAuthTries\\s+"
-        line: "MaxAuthTries 3"
-        state: present
-      check_mode: true
-      register: sshd_maxtries
-
-    - name: Assert MaxAuthTries is tightened
-      ansible.builtin.assert:
-        that: "false == sshd_maxtries['changed']"
-
-    - name: Check UseDNS is disabled
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: "^UseDNS\\s+"
-        line: "UseDNS no"
-        state: present
-      check_mode: true
-      register: sshd_usedns
-
-    - name: Assert UseDNS is disabled
-      ansible.builtin.assert:
-        that: "false == sshd_usedns['changed']"
-
-    - name: Check user environment is disabled
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: "^PermitUserEnvironment\\s+"
-        line: "PermitUserEnvironment no"
-        state: present
-      check_mode: true
-      register: sshd_userenv
-
-    - name: Assert user environment is disabled
-      ansible.builtin.assert:
-        that: "false == sshd_userenv['changed']"
-
-    - name: Check sshd listens on the configured port
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: "^Port\\s+"
-        line: "Port 22"
-        state: present
-      check_mode: true
-      register: sshd_port
-
-    - name: Assert sshd listens on the configured port
-      ansible.builtin.assert:
-        that: "false == sshd_port['changed']"
+        that:
+          - "'permitrootlogin no' in sshd_effective.stdout_lines"
+          - "'passwordauthentication no' in sshd_effective.stdout_lines"
+          - "'pubkeyauthentication yes' in sshd_effective.stdout_lines"
+          - "'allowagentforwarding no' in sshd_effective.stdout_lines"
+          - "'x11forwarding no' in sshd_effective.stdout_lines"
+          - "'permituserenvironment no' in sshd_effective.stdout_lines"
+          - "'maxauthtries 3' in sshd_effective.stdout_lines"
+          - "'usedns no' in sshd_effective.stdout_lines"
+          - "'port 22' in sshd_effective.stdout_lines"
+          - "'allowusers manager' in sshd_effective.stdout_lines"
+          - "'allowusers code' in sshd_effective.stdout_lines"
+        fail_msg: "sshd -T reported: {{ sshd_effective.stdout_lines | join(' | ') }}"
 
     - name: Read the SSH socket drop-in if present
       ansible.builtin.slurp:
@@ -183,31 +128,18 @@
       ansible.builtin.command: bash -n /usr/local/bin/claude-code-session
       changed_when: false
 
-    - name: Check sshd allows only the role users
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: "^AllowUsers\\s+"
-        line: "AllowUsers manager code"
-        state: present
-      check_mode: true
-      register: sshd_allow_users
-
-    - name: Assert sshd allows only the role users
-      ansible.builtin.assert:
-        that: "false == sshd_allow_users['changed']"
-
     - name: Read the Alpine nftables ruleset
       ansible.builtin.slurp:
         src: /etc/nftables.nft
       register: nftables_file
-      when: ansible_distribution == 'Alpine'
+      when: ansible_facts['distribution'] == 'Alpine'
 
     - name: Assert the Alpine nftables ruleset drops by default
       ansible.builtin.assert:
         that:
           - "'policy drop' in (nftables_file.content | b64decode)"
           - "'tcp dport 22 accept' in (nftables_file.content | b64decode)"
-      when: ansible_distribution == 'Alpine'
+      when: ansible_facts['distribution'] == 'Alpine'
 
     - name: Read the fail2ban jail
       ansible.builtin.slurp:

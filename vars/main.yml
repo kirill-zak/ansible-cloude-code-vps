@@ -1,2 +1,30 @@
 ---
-# Empty skeleton, kept for the standard Ansible role layout.
+# Distributions whose openssh-server reads /etc/ssh/sshd_config.d/*.conf and
+# ships snippets that can override the main file (cloud-init on Debian/Ubuntu,
+# 50-redhat.conf on RHEL-family). On these the role deploys a 00- drop-in.
+sshd_dropin_distributions:
+  - Debian
+  - Ubuntu
+  - AlmaLinux
+  - Rocky
+  - Fedora
+
+# sshd settings applied by the role. The same list feeds the main-file
+# lineinfile tasks (other distributions) and the sshd_config.d drop-in.
+sshd_hardening_settings:
+  - { key: "Port", value: "{{ ssh_port }}" }
+  - { key: "PermitRootLogin", value: "{{ 'no' if ssh_disable_root_login else 'yes' }}" }
+  - { key: "PasswordAuthentication", value: "{{ 'no' if ssh_disable_password_auth else 'yes' }}" }
+  - { key: "PubkeyAuthentication", value: "yes" }
+  - { key: "X11Forwarding", value: "no" }
+  - { key: "AllowTcpForwarding", value: "yes" }
+  - { key: "AllowAgentForwarding", value: "{{ 'yes' if ssh_allow_agent_forwarding else 'no' }}" }
+  - { key: "AllowUsers", value: "{{ ssh_allow_users | join(' ') }}" }
+  - { key: "MaxAuthTries", value: "{{ ssh_max_auth_tries }}" }
+  - { key: "MaxSessions", value: "10" }
+  - { key: "ClientAliveInterval", value: "{{ ssh_client_alive_interval }}" }
+  - { key: "ClientAliveCountMax", value: "{{ ssh_client_alive_count_max }}" }
+  - { key: "LoginGraceTime", value: "{{ ssh_login_grace_time }}" }
+  - { key: "PermitUserEnvironment", value: "{{ 'yes' if ssh_permit_user_environment else 'no' }}" }
+  - { key: "UseDNS", value: "no" }
+  - { key: "LogLevel", value: "VERBOSE" }

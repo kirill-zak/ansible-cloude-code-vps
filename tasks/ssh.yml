@@ -4,40 +4,79 @@
   community.general.apk:
     name: openssh
     state: present
-  when: ansible_distribution == 'Alpine'
+  when: ansible_facts['distribution'] == 'Alpine'
 
 - name: Ensure the OpenSSH server is installed (Debian and Ubuntu)
   ansible.builtin.apt:
     name: openssh-server
     state: present
-  when: ansible_distribution in ['Debian', 'Ubuntu']
+  when: ansible_facts['distribution'] in ['Debian', 'Ubuntu']
 
 - name: Ensure the OpenSSH server is installed (RHEL-based distributions)
   ansible.builtin.dnf:
     name: openssh-server
     state: present
-  when: ansible_distribution in ['AlmaLinux', 'Rocky', 'Fedora']
+  when: ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'Fedora']
 
 - name: Generate the SSH host keys (Alpine)
   ansible.builtin.command: ssh-keygen -A
   changed_when: false
-  when: ansible_distribution == 'Alpine'
+  when: ansible_facts['distribution'] == 'Alpine'
 
 - name: Enable the sshd service
   ansible.builtin.service:
     name: "{{ sshd_service_name }}"
     state: started
     enabled: true
-  when: ansible_distribution != 'Alpine'
+  when: ansible_facts['distribution'] != 'Alpine'
 
 - name: Enable the sshd service (Alpine openrc)
   ansible.builtin.service:
     name: sshd
     state: started
     enabled: true
-  when: ansible_distribution == 'Alpine'
+  when: ansible_facts['distribution'] == 'Alpine'
 
-- name: Harden sshd configuration
+- name: Select the sshd settings for the main configuration file
+  ansible.builtin.set_fact:
+    sshd_main_settings: >-
+      {{ sshd_hardening_settings
+         if ansible_facts['distribution'] not in sshd_dropin_distributions
+         else (sshd_hardening_settings | selectattr('key', 'equalto', 'AllowUsers') | list) }}
+
+- name: Ensure sshd reads the drop-in directory
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    line: "Include /etc/ssh/sshd_config.d/*.conf"
+    insertbefore: BOF
+    state: present
+  when: ansible_facts['distribution'] in sshd_dropin_distributions
+  notify: "restart sshd"
+
+- name: Ensure the sshd drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ansible_facts['distribution'] in sshd_dropin_distributions
+
+# sshd uses the first value it sees, and sshd_config.d snippets are included
+# before the main file. The 00- prefix makes these settings win over
+# distribution snippets such as cloud-init's 50-cloud-init.conf and RHEL's
+# 50-redhat.conf.
+- name: Harden sshd configuration with a drop-in
+  ansible.builtin.template:
+    src: sshd_hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-cloude-code-vps.conf
+    owner: root
+    group: root
+    mode: "0600"
+  when: ansible_facts['distribution'] in sshd_dropin_distributions
+  notify: "restart sshd"
+
+- name: Harden sshd configuration (main file)
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
     regexp: "^{{ item.key }}"
@@ -46,23 +85,7 @@
     create: true
     mode: "0600"
     validate: "/usr/sbin/sshd -t -f %s"
-  loop:
-    - { key: "Port", value: "{{ ssh_port }}" }
-    - { key: "PermitRootLogin", value: "{{ 'no' if ssh_disable_root_login else 'yes' }}" }
-    - { key: "PasswordAuthentication", value: "{{ 'no' if ssh_disable_password_auth else 'yes' }}" }
-    - { key: "PubkeyAuthentication", value: "yes" }
-    - { key: "X11Forwarding", value: "no" }
-    - { key: "AllowTcpForwarding", value: "yes" }
-    - { key: "AllowAgentForwarding", value: "{{ 'yes' if ssh_allow_agent_forwarding else 'no' }}" }
-    - { key: "AllowUsers", value: "{{ ssh_allow_users | join(' ') }}" }
-    - { key: "MaxAuthTries", value: "{{ ssh_max_auth_tries }}" }
-    - { key: "MaxSessions", value: "10" }
-    - { key: "ClientAliveInterval", value: "{{ ssh_client_alive_interval }}" }
-    - { key: "ClientAliveCountMax", value: "{{ ssh_client_alive_count_max }}" }
-    - { key: "LoginGraceTime", value: "{{ ssh_login_grace_time }}" }
-    - { key: "PermitUserEnvironment", value: "{{ 'yes' if ssh_permit_user_environment else 'no' }}" }
-    - { key: "UseDNS", value: "no" }
-    - { key: "LogLevel", value: "VERBOSE" }
+  loop: "{{ sshd_main_settings }}"
   notify: "restart sshd"
 
 - name: Validate the final sshd configuration
@@ -76,7 +99,7 @@
     name: "{{ sshd_service_name }}"
     state: started
     enabled: true
-  when: ansible_distribution != 'Alpine'
+  when: ansible_facts['distribution'] != 'Alpine'
 
 - name: Check whether the SSH socket is enabled
   ansible.builtin.stat:

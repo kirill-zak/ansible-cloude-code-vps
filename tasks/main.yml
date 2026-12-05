@@ -25,27 +25,27 @@
 
 - name: Include distro install tasks
   ansible.builtin.include_tasks: install/alpine.yml
-  when: ansible_distribution == 'Alpine'
+  when: ansible_facts['distribution'] == 'Alpine'
 
 - name: Include AlmaLinux install tasks
   ansible.builtin.include_tasks: install/almalinux.yml
-  when: ansible_distribution == 'AlmaLinux'
+  when: ansible_facts['distribution'] == 'AlmaLinux'
 
 - name: Include Debian install tasks
   ansible.builtin.include_tasks: install/debian.yml
-  when: ansible_distribution == 'Debian'
+  when: ansible_facts['distribution'] == 'Debian'
 
 - name: Include Fedora install tasks
   ansible.builtin.include_tasks: install/fedora.yml
-  when: ansible_distribution == 'Fedora'
+  when: ansible_facts['distribution'] == 'Fedora'
 
 - name: Include Rocky Linux install tasks
   ansible.builtin.include_tasks: install/rockylinux.yml
-  when: ansible_distribution == 'Rocky'
+  when: ansible_facts['distribution'] == 'Rocky'
 
 - name: Include Ubuntu install tasks
   ansible.builtin.include_tasks: install/ubuntu.yml
-  when: ansible_distribution == 'Ubuntu'
+  when: ansible_facts['distribution'] == 'Ubuntu'
 
 - name: Include tmux + Claude Code helper tasks
   ansible.builtin.include_tasks: cloud_code.yml

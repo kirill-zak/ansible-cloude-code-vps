@@ -39,10 +39,16 @@ for remote development, with the session running inside `tmux`.
 - Hardens SSH: only the `manager` and `code` users may log in (`AllowUsers`),
   remote root login is blocked, key-based auth is required, and brute-force
   protection is enabled with fail2ban. On AlmaLinux and Rocky Linux the role
-  adds EPEL, which provides the `fail2ban` package.
+  adds EPEL, which provides the `fail2ban` package. On Debian/Ubuntu and the
+  RHEL-family the settings are deployed as
+  `/etc/ssh/sshd_config.d/00-cloude-code-vps.conf`, so cloud-init and
+  `50-redhat.conf` snippets cannot override them.
 - Configures the firewall so all ports are closed by default and only the SSH
   port is open: nftables with a drop policy on Alpine, firewalld with a
   `DROP` target on RHEL-family, and ufw on Debian/Ubuntu.
+- Enables automatic package updates: unattended-upgrades on Debian/Ubuntu
+  (including unmasking and starting the apt daily timers on cloud images),
+  dnf-automatic on RHEL-family, and a daily `apk upgrade` on Alpine.
 - Installs `tmux` on the target distro and creates a 2 GB swap file by
   default, so 1–2 GB VPSes can run Claude Code.
 
@@ -175,7 +181,7 @@ To refresh everything to the latest versions, run `make update-venv`.
 | Debian       | 12 (Bookworm), 13 (Trixie) |
 | Fedora       | 43, 44 |
 | Rocky Linux  | 8, 9 |
-| Ubuntu       | 22.04 (Jammy), 24.04 (Noble) |
+| Ubuntu       | 22.04 (Jammy), 24.04 (Noble), 26.04 (Resolute) |
 
 ## Role Variables
 
@@ -375,6 +381,25 @@ Set the values via environment variables as needed:
 ```console
 $ VPS_HOST=203.0.113.10 VPS_USER=code TMUX_SESSION=claude-code ./scripts/connect-cloud-code.sh
 ```
+
+**Reconnecting after a dropped connection.** The tmux session keeps running on
+the VPS when the SSH connection drops, so Claude Code is not interrupted.
+Reconnect with the same command (or the helper script) and it attaches to the
+existing `claude-code` session instead of starting a second one:
+
+```console
+$ ssh code@203.0.113.10 -t /usr/local/bin/claude-code-session
+```
+
+To detach on purpose, press `Ctrl+B`, then `D`. To list the sessions from
+another shell:
+
+```console
+$ ssh -t code@203.0.113.10 'tmux ls'
+```
+
+If the VPS was rebooted, the tmux session is gone; the same command creates a
+new session and starts Claude Code.
 
 **First login.** The first time `claude` starts, it prints a URL. Open the URL
 in a browser, sign in, and paste the code it shows back into the terminal.

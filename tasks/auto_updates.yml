@@ -6,7 +6,7 @@
 - name: Enable automatic updates (Debian and Ubuntu)
   when:
     - auto_updates_enabled
-    - ansible_distribution in ['Debian', 'Ubuntu']
+    - ansible_facts['distribution'] in ['Debian', 'Ubuntu']
   block:
     - name: Install unattended-upgrades
       ansible.builtin.apt:
@@ -24,10 +24,30 @@
           APT::Periodic::Update-Package-Lists "1";
           APT::Periodic::Unattended-Upgrade "1";
 
+    # Cloud images ship apt-daily.service and apt-daily-upgrade.service as
+    # symlinks to /dev/null, so the timers refuse to start ("unit ... to
+    # trigger not loaded") and unattended-upgrades never runs.
+    - name: Unmask the apt daily services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        masked: false
+      loop:
+        - apt-daily.service
+        - apt-daily-upgrade.service
+
+    - name: Enable and start the apt daily timers
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - apt-daily.timer
+        - apt-daily-upgrade.timer
+
 - name: Enable automatic updates (RHEL-based distributions)
   when:
     - auto_updates_enabled
-    - ansible_distribution in ['AlmaLinux', 'Rocky', 'Fedora']
+    - ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'Fedora']
   block:
     - name: Install dnf-automatic
       ansible.builtin.dnf:
@@ -57,7 +77,7 @@
 - name: Enable automatic updates (Alpine)
   when:
     - auto_updates_enabled
-    - ansible_distribution == 'Alpine'
+    - ansible_facts['distribution'] == 'Alpine'
   block:
     - name: Install the dcron periodic scheduler
       community.general.apk:

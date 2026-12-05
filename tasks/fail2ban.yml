@@ -11,33 +11,33 @@
     # firewalld on RHEL-family, ufw on Debian/Ubuntu, nftables on Alpine.
     _default_banaction: >-
       {{ 'firewallcmd-ipset'
-         if ansible_distribution in ['AlmaLinux', 'Rocky', 'Fedora']
-         else ('ufw' if ansible_distribution in ['Debian', 'Ubuntu'] else 'nftables-multiport') }}
+         if ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'Fedora']
+         else ('ufw' if ansible_facts['distribution'] in ['Debian', 'Ubuntu'] else 'nftables-multiport') }}
 
 - name: Ensure fail2ban is installed (Alpine)
   community.general.apk:
     name: fail2ban
     state: present
-  when: ansible_distribution == 'Alpine'
+  when: ansible_facts['distribution'] == 'Alpine'
 
 - name: Ensure fail2ban is installed (Debian and Ubuntu)
   ansible.builtin.apt:
     name: fail2ban
     state: present
     update_cache: true
-  when: ansible_distribution in ['Debian', 'Ubuntu']
+  when: ansible_facts['distribution'] in ['Debian', 'Ubuntu']
 
 - name: Ensure EPEL is available (AlmaLinux and Rocky Linux)
   ansible.builtin.dnf:
     name: epel-release
     state: present
-  when: ansible_distribution in ['AlmaLinux', 'Rocky']
+  when: ansible_facts['distribution'] in ['AlmaLinux', 'Rocky']
 
 - name: Ensure fail2ban is installed (RHEL-based distributions)
   ansible.builtin.dnf:
     name: fail2ban
     state: present
-  when: ansible_distribution in ['AlmaLinux', 'Rocky', 'Fedora']
+  when: ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'Fedora']
 
 - name: Deploy the fail2ban local jail configuration
   ansible.builtin.template:

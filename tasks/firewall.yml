@@ -3,7 +3,7 @@
 - name: Configure firewall (firewalld) for RHEL-based distributions
   when:
     - firewall_manage
-    - ansible_distribution in ['AlmaLinux', 'Rocky', 'Fedora']
+    - ansible_facts['distribution'] in ['AlmaLinux', 'Rocky', 'Fedora']
     - firewall_policy == 'drop'
   block:
     - name: Ensure firewalld is installed
@@ -36,7 +36,7 @@
 - name: Configure firewall (ufw) for Debian-based distributions
   when:
     - firewall_manage
-    - ansible_distribution in ['Debian', 'Ubuntu']
+    - ansible_facts['distribution'] in ['Debian', 'Ubuntu']
     - firewall_policy == 'drop'
   block:
     - name: Ensure ufw is installed
@@ -63,7 +63,7 @@
 - name: Configure firewall (nftables) for Alpine
   when:
     - firewall_manage
-    - ansible_distribution == 'Alpine'
+    - ansible_facts['distribution'] == 'Alpine'
     - firewall_policy == 'drop'
   block:
     - name: Ensure nftables is installed
